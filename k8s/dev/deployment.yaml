@@ -32,7 +32,7 @@ spec:
         image: ghcr.io/umeshbankaria-ub/kotlin-sock-shop:IMAGE_TAG
         imagePullPolicy: Always
         ports:
-        - containerPort: 8080
+        - containerPort: 8081
         envFrom:
         - configMapRef:
             name: sock-shop-config
@@ -48,5 +48,5 @@ spec:
     app: kotlin-sock-shop
   ports:
   - port: 80
-    targetPort: 8080
+    targetPort: 8081
     nodePort: 30081
