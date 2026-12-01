@@ -1,20 +1,21 @@
 pipeline {
     agent any
 
+    environment {
+        IMAGE_REPO = "ghcr.io/umeshbankaria-ub/kotlin-sock-shop"
+        IMAGE_TAG  = "\${env.BUILD_NUMBER}"
+    }
+
     stages {
-        stage('Checkout Code') {
-            steps {
-                checkout scm
-            }
-        }
         stage('Build Application') {
             steps {
-                sh 'chmod +x gradlew && ./gradlew compileKotlin compileTestKotlin --no-daemon'
+                sh 'chmod +x gradlew && ./gradlew clean assemble'
             }
         }
+
         stage('Unit Tests (UT)') {
             steps {
-                sh './gradlew test --no-daemon'
+                sh './gradlew test'
             }
             post {
                 always {
@@ -22,31 +23,53 @@ pipeline {
                 }
             }
         }
-        stage('Build Docker Image') {
-            when { branch 'master' }
-            steps {
-                sh 'docker build -t kotlin-sock-shop:1.0 .'
-            }
-        }
-        stage('Import Image to k3s') {
-            when { branch 'master' }
-            steps {
-                sh 'docker save kotlin-sock-shop:1.0 | sudo /usr/local/bin/k3s ctr images import -'
-            }
-        }
-        stage('Deploy to Kubernetes') {
-            when { branch 'master' }
-            steps {
-                sh 'sudo /usr/local/bin/k3s kubectl rollout restart deployment/kotlin-sock-shop'
-                sh 'sudo /usr/local/bin/k3s kubectl rollout status deployment/kotlin-sock-shop'
-            }
-        }
-    }
 
-    post {
-        success {
-            withCredentials([usernamePassword(credentialsId: 'github-pat', usernameVariable: 'GIT_USER', passwordVariable: 'GIT_TOKEN')]) {
-                sh 'if [ -n "$CHANGE_ID" ]; then curl -s -X PUT -H "Authorization: token $GIT_TOKEN" -H "Accept: application/vnd.github+json" "https://github.com" -d "{\"merge_method\":\"merge\"}"; fi'
+        stage('Build & Push Docker Image') {
+            when {
+                branch 'master'
+            }
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'github-pat', usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {
+                    sh '''
+                        echo "\$GH_TOKEN" | docker login ghcr.io -u "\$GH_USER" --password-stdin
+                        docker build -t \${IMAGE_REPO}:\({IMAGE_TAG} -t\){IMAGE_REPO}:latest .
+                        docker push \({IMAGE_REPO}:\){IMAGE_TAG}
+                        docker push \${IMAGE_REPO}:latest
+                    '''
+                }
+            }
+        }
+
+        stage('Deploy to Dev (k3s)') {
+            when {
+                branch 'master'
+            }
+            steps {
+                sh '''
+                    sed "s|IMAGE_TAG|\${IMAGE_TAG}|g" k8s/dev/deployment.yaml | sudo /usr/local/bin/k3s kubectl apply -f -
+                    sudo /usr/local/bin/k3s kubectl rollout status deployment/kotlin-sock-shop -n sock-shop-dev --timeout=120s
+                '''
+            }
+        }
+
+        stage('Approve Production Deployment') {
+            when {
+                branch 'master'
+            }
+            steps {
+                input message: "Deploy \({IMAGE_REPO}:\){IMAGE_TAG} to Production?", ok: "Deploy to Prod"
+            }
+        }
+
+        stage('Deploy to Prod (k3s)') {
+            when {
+                branch 'master'
+            }
+            steps {
+                sh '''
+                    sed "s|IMAGE_TAG|\${IMAGE_TAG}|g" k8s/prod/deployment.yaml | sudo /usr/local/bin/k3s kubectl apply -f -
+                    sudo /usr/local/bin/k3s kubectl rollout status deployment/kotlin-sock-shop -n sock-shop-prod --timeout=120s
+                '''
             }
         }
     }

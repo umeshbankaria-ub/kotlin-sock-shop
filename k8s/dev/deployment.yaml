@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sock-shop-dev
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sock-shop-config
+  namespace: sock-shop-dev
+data:
+  APP_ENV: "development"
+  LOG_LEVEL: "DEBUG"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kotlin-sock-shop
+  namespace: sock-shop-dev
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kotlin-sock-shop
+  template:
+    metadata:
+      labels:
+        app: kotlin-sock-shop
+    spec:
+      containers:
+      - name: kotlin-sock-shop
+        image: ghcr.io/umeshbankaria-ub/kotlin-sock-shop:IMAGE_TAG
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8080
+        envFrom:
+        - configMapRef:
+            name: sock-shop-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kotlin-sock-shop-service
+  namespace: sock-shop-dev
+spec:
+  type: NodePort
+  selector:
+    app: kotlin-sock-shop
+  ports:
+  - port: 80
+    targetPort: 8080
+    nodePort: 30081
