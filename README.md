@@ -75,3 +75,8 @@ The **Jenkins Multibranch Pipeline (`kotlin-sock-shop-pr`)** automates all 7 sta
 * **Infrastructure & Code as Single Source of Truth:** All application code, `Dockerfile`, `Jenkinsfile`, and Kubernetes manifests (`k8s/dev/`, `k8s/prod/`) are version-controlled in GitHub, while container images are stored immutably in `ghcr.io`.
 * **Self-Healing Orchestration:** Kubernetes `Deployment` controllers automatically restart crashed containers and reschedule pods to maintain target replica counts (`1` in Dev, `2` in Prod).
 * **Rapid Server Rebuild:** If the VM ever needs replacement, provisioning a fresh Ubuntu 24.04 VM, installing `docker`, `jenkins`, and `k3s`, and re-running the Jenkins `master` pipeline restores both environments within minutes.
+
+### Live Application & Cluster Monitoring (Prometheus + Grafana)
+* **Stack:** Deployed `kube-prometheus-stack` (Prometheus, Grafana, Kube-State-Metrics, Node Exporter) via Helm into the `monitoring` namespace.
+* **Grafana Dashboard URL:** `http://grp5-sock-shop:30030`
+* **Observed Metrics:** Real-time CPU usage, memory consumption, pod restart counts, and network throughput across `sock-shop-dev` and `sock-shop-prod`.
